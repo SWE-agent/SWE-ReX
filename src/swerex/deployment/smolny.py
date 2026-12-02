@@ -53,7 +53,9 @@ class SmolnyDeployment(AbstractDeployment):
         if not token:
             msg = "Smolny API token is required (pass `api_key` or set `SMOLNY_PROVIDER_TOKEN`)."
             raise ValueError(msg)
-        api_url = (self._config.api_url or os.environ.get("SMOLNY_PROVIDER_URL") or "https://api.smolny.tech").rstrip("/")
+        api_url = (self._config.api_url or os.environ.get("SMOLNY_PROVIDER_URL") or "https://api.smolny.tech").rstrip(
+            "/"
+        )
         self._client = ProviderClient(api_url, token)
 
     def _get_token(self) -> str:
