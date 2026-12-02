@@ -68,6 +68,9 @@ daytona = [
     "daytona",
     "daytona-sdk >= 0.21",
 ]
+smolny = [
+    "smolny-provider-client >= 0.9.0",
+]
 
 [tool.setuptools]
 include-package-data = true
