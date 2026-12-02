@@ -211,6 +211,30 @@ class DaytonaDeploymentConfig(BaseModel):
         return DaytonaDeployment.from_config(self)
 
 
+class SmolnyDeploymentConfig(BaseModel):
+    """Configuration for Smolny Firecracker microVM deployment."""
+
+    api_key: str = Field(default="", description="Smolny API token (defaults to SMOLNY_PROVIDER_TOKEN)")
+    api_url: str = Field(default="https://api.smolny.tech", description="Smolny API base URL")
+    name: str | None = Field(default=None, description="Optional microVM name")
+    template: str = Field(default="ubuntu-microvm", description="Smolny microVM template")
+    vcpu: int = Field(default=2, description="Number of vCPUs allocated to the microVM")
+    memory_mib: int = Field(default=4096, description="RAM in MiB allocated to the microVM")
+    port: int = Field(default=8000, description="Port to expose for the SWE-ReX server")
+    container_timeout: float = Field(default=60 * 15, description="Lifetime timeout in seconds")
+    runtime_timeout: float = Field(default=60, description="Startup readiness timeout in seconds")
+
+    type: Literal["smolny"] = "smolny"
+    """Discriminator for (de)serialization/CLI. Do not change."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    def get_deployment(self) -> AbstractDeployment:
+        from swerex.deployment.smolny import SmolnyDeployment
+
+        return SmolnyDeployment.from_config(self)
+
+
 DeploymentConfig = (
     LocalDeploymentConfig
     | DockerDeploymentConfig
@@ -219,6 +243,7 @@ DeploymentConfig = (
     | RemoteDeploymentConfig
     | DummyDeploymentConfig
     | DaytonaDeploymentConfig
+    | SmolnyDeploymentConfig
 )
 """Union of all deployment configurations. Useful for type hints."""
 
