@@ -211,6 +211,27 @@ class DaytonaDeploymentConfig(BaseModel):
         return DaytonaDeployment.from_config(self)
 
 
+class SandboxPleaseDeploymentConfig(BaseModel):
+    """Configuration for SandboxPlease deployment."""
+
+    type: Literal["sandboxplease"] = "sandboxplease"
+    image: str | None = None
+    """Public container image to request. If omitted or no provider can run it, use the default template."""
+    port: int = Field(default=8000, ge=1, le=65535)
+    """Port to expose for the SWE-ReX server."""
+    container_timeout: int = Field(default=900, gt=0)
+    """Sandbox lifetime in seconds."""
+    startup_timeout: float = Field(default=60, gt=0)
+    """Time to wait for the remote server after launching it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    def get_deployment(self) -> AbstractDeployment:
+        from swerex.deployment.sandboxplease import SandboxPleaseDeployment
+
+        return SandboxPleaseDeployment.from_config(self)
+
+
 DeploymentConfig = (
     LocalDeploymentConfig
     | DockerDeploymentConfig
@@ -219,6 +240,7 @@ DeploymentConfig = (
     | RemoteDeploymentConfig
     | DummyDeploymentConfig
     | DaytonaDeploymentConfig
+    | SandboxPleaseDeploymentConfig
 )
 """Union of all deployment configurations. Useful for type hints."""
 
