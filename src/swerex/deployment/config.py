@@ -1,9 +1,13 @@
+import re
 from pathlib import PurePath
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 from swerex.deployment.abstract import AbstractDeployment
+
+_AMBER_SIZES = frozenset({"mu", "μ", "xs", "s", "m", "l"})
+_AMBER_TEMPLATE_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 class LocalDeploymentConfig(BaseModel):
@@ -211,6 +215,61 @@ class DaytonaDeploymentConfig(BaseModel):
         return DaytonaDeployment.from_config(self)
 
 
+class AmberDeploymentConfig(BaseModel):
+    """Configuration for running in an Amber Firecracker microVM sandbox."""
+
+    size: str = "s"
+    """Amber microVM size tier (`"mu"`, `"s"`, `"m"`, or `"l"`)."""
+    template: str | None = None
+    """Optional Amber template name. Defaults to Amber's standard template for `size`."""
+    network: Literal["public", "trusted", "none"] = "public"
+    """Outbound network policy (`"public"`, `"trusted"`, or `"none"`)."""
+    ttl_seconds: int = Field(default=600, ge=1)
+    """Control-plane lease TTL in seconds, renewed automatically while the deployment runs."""
+    install_server: bool = True
+    """Install `swe-rex` in an isolated guest virtualenv when `swerex-remote` is not pre-installed."""
+    startup_timeout: float = Field(default=120.0, gt=0)
+    """Maximum time in seconds to wait for sandbox provisioning and server startup."""
+    runtime_timeout: float = Field(default=60.0, gt=0)
+    """Default timeout in seconds for `RemoteRuntime` requests."""
+    api_key: SecretStr | str | None = Field(default=None, repr=False)
+    """Optional Amber API key override (defaults to `AMBER_API_KEY` or `~/.amber/key`)."""
+
+    type: Literal["amber"] = "amber"
+    """Discriminator for (de)serialization/CLI. Do not change."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("size")
+    @classmethod
+    def _validate_size(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if cleaned not in _AMBER_SIZES:
+            msg = f"Unsupported Amber size {value!r}; expected one of 'mu', 's', 'm', or 'l'."
+            raise ValueError(msg)
+        return "mu" if cleaned in {"μ", "mu", "xs"} else cleaned
+
+    @field_validator("template")
+    @classmethod
+    def _validate_template(cls, value: str | None) -> str | None:
+        if value is not None and not _AMBER_TEMPLATE_RE.match(value):
+            msg = f"Invalid Amber template name: {value!r}"
+            raise ValueError(msg)
+        return value
+
+    @field_validator("api_key", mode="after")
+    @classmethod
+    def _wrap_api_key(cls, value: SecretStr | str | None) -> SecretStr | None:
+        if isinstance(value, str):
+            return SecretStr(value)
+        return value
+
+    def get_deployment(self) -> AbstractDeployment:
+        from swerex.deployment.amber import AmberDeployment
+
+        return AmberDeployment.from_config(self)
+
+
 DeploymentConfig = (
     LocalDeploymentConfig
     | DockerDeploymentConfig
@@ -219,6 +278,7 @@ DeploymentConfig = (
     | RemoteDeploymentConfig
     | DummyDeploymentConfig
     | DaytonaDeploymentConfig
+    | AmberDeploymentConfig
 )
 """Union of all deployment configurations. Useful for type hints."""
 

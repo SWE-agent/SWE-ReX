@@ -1,7 +1,9 @@
 import pytest
 
 from swerex.deployment import get_deployment
+from swerex.deployment.amber import AmberDeployment
 from swerex.deployment.config import (
+    AmberDeploymentConfig,
     DaytonaDeploymentConfig,
     DockerDeploymentConfig,
     FargateDeploymentConfig,
@@ -45,6 +47,11 @@ def test_get_fargate_deployment():
 def test_get_daytona_deployment():
     deployment = get_deployment(DaytonaDeploymentConfig(image="test"))
     assert isinstance(deployment, DaytonaDeployment)
+
+
+def test_get_amber_deployment():
+    deployment = get_deployment(AmberDeploymentConfig())
+    assert isinstance(deployment, AmberDeployment)
 
 
 if __name__ == "__main__":

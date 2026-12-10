@@ -121,4 +121,20 @@ output='' exit_code=0 failure_reason='' expect_string='SHELLPS1PREFIX' session_t
 output='test\n' exit_code=0 failure_reason='' expect_string='SHELLPS1PREFIX' session_type='bash'
 🦖 DEBUG    Ensuring deployment is stopped because object is deleted          
 ```
+
+## Running with Amber
+
+Similarly, you can run SWE-ReX inside an isolated [Amber](https://sandbox.agent.cloud) Firecracker microVM (`pip install 'swe-rex[amber]'`). Export `AMBER_API_KEY` from the [Amber console](https://sandbox.agent.cloud/console) (or sign in locally with `amber login`), then pass `AmberDeployment` to `run_some_stuff`:
+
+```python
+from swerex.deployment.amber import AmberDeployment
+
+deployment = AmberDeployment(
+    size="s",
+    startup_timeout=120,
+    ttl_seconds=600,
+)
+asyncio.run(run_some_stuff(deployment))
+```
+
 {% include-markdown "_footer.md" %}
