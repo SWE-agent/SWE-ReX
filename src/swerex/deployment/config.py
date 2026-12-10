@@ -1,3 +1,4 @@
+import os
 from pathlib import PurePath
 from typing import Any, Literal
 
@@ -211,6 +212,54 @@ class DaytonaDeploymentConfig(BaseModel):
         return DaytonaDeployment.from_config(self)
 
 
+class FlooDeploymentConfig(BaseModel):
+    """Configuration for running on Floo sandboxes."""
+
+    image: str | PurePath = "python:3.11"
+    """Image to use for the deployment (a registry image name)."""
+
+    api_key: str = Field(
+        default_factory=lambda: os.environ.get("FLOO_KEY", ""),
+        description="Floo API key for authentication. Defaults to the FLOO_KEY environment variable.",
+    )
+    """Floo API key for authentication."""
+
+    port: int = Field(default=8880, description="Port to expose for the SWE Rex server")
+    """The port that the sandbox exposes for the SWE Rex server."""
+
+    startup_timeout: float = 180.0
+    """The time to wait for the runtime to start."""
+
+    runtime_timeout: float = 60.0
+    """Runtime timeout (default timeout for all runtime requests)."""
+
+    deployment_timeout: float = 3600.0
+    """Kill deployment after this many seconds no matter what.
+    This is a useful killing switch to ensure that you don't spend too
+    much money on Floo.
+    """
+
+    floo_sandbox_kwargs: dict[str, Any] = {}
+    """Additional arguments to pass to `floo_sandbox.Sandbox.create`"""
+
+    install_pipx: bool = True
+    """Whether to install pipx with apt in the container.
+    This is enabled by default so we can fall back to installing swe-rex
+    with pipx if the image does not have it. However, depending on your image,
+    installing pipx might fail (or be slow).
+    """
+
+    type: Literal["floo"] = "floo"
+    """Discriminator for (de)serialization/CLI. Do not change."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    def get_deployment(self) -> AbstractDeployment:
+        from swerex.deployment.floo import FlooDeployment
+
+        return FlooDeployment.from_config(self)
+
+
 DeploymentConfig = (
     LocalDeploymentConfig
     | DockerDeploymentConfig
@@ -219,6 +268,7 @@ DeploymentConfig = (
     | RemoteDeploymentConfig
     | DummyDeploymentConfig
     | DaytonaDeploymentConfig
+    | FlooDeploymentConfig
 )
 """Union of all deployment configurations. Useful for type hints."""
 

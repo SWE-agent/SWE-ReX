@@ -121,4 +121,26 @@ output='' exit_code=0 failure_reason='' expect_string='SHELLPS1PREFIX' session_t
 output='test\n' exit_code=0 failure_reason='' expect_string='SHELLPS1PREFIX' session_type='bash'
 🦖 DEBUG    Ensuring deployment is stopped because object is deleted          
 ```
+
+## Running with Floo
+
+Similarly, you can also create remote runs on [Floo](https://getfloo.com) by swapping out the `DockerDeployment` with `FlooDeployment`.
+Floo runs isolated code-execution sandboxes through its API; install support with `pip install 'swe-rex[floo]'` and set your Floo API key in the `FLOO_KEY` environment variable.
+
+```python
+from swerex.deployment.floo import FlooDeployment
+
+async def run_floo_deployment():
+    deployment = FlooDeployment(
+        image="python:3.12",
+        startup_timeout=60, # wait 1 minute for deployment to start
+        deployment_timeout=3600, # kill deployment after 1 hour
+    )
+    await deployment.start()
+    await deployment.is_alive()
+    return deployment
+
+deployment = asyncio.run(run_floo_deployment())
+asyncio.run(run_some_stuff(deployment))
+```
 {% include-markdown "_footer.md" %}
