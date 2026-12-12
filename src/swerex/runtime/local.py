@@ -3,9 +3,11 @@ import logging
 import os
 import re
 import shutil
+import signal
 import subprocess
 import time
 from abc import ABC, abstractmethod
+from contextlib import suppress
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -362,6 +364,22 @@ class BashSession(Session):
         self.shell.interact()
 
 
+def _run_command(args: str | list[str], *, timeout: float | None, **kwargs: Any) -> subprocess.CompletedProcess[bytes]:
+    if os.name != "posix" or timeout is None:
+        return subprocess.run(args, timeout=timeout, **kwargs)
+
+    with subprocess.Popen(args, start_new_session=True, **kwargs) as process:
+        try:
+            stdout, stderr = process.communicate(timeout=timeout)
+        finally:
+            if process.returncode is None:
+                # A descendant can still hold the output pipes after the leader exits.
+                # Signal the group before Popen.__exit__ reaps the leader.
+                with suppress(ProcessLookupError):
+                    os.killpg(process.pid, signal.SIGKILL)
+    return subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
+
+
 class LocalRuntime(AbstractRuntime):
     def __init__(self, *, logger: logging.Logger | None = None, **kwargs: Any):
         """A Runtime that runs locally and actually executes commands in a shell.
@@ -424,7 +442,7 @@ class LocalRuntime(AbstractRuntime):
             NonZeroExitCodeError: If the command has a non-zero exit code and `check` is True.
         """
         try:
-            result = subprocess.run(
+            result = _run_command(
                 command.command,
                 shell=command.shell,
                 timeout=command.timeout,
