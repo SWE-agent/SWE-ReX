@@ -373,3 +373,14 @@ async def test_interrupt_pager(runtime_with_default_session: RemoteRuntime):
     r = await runtime_with_default_session.run_in_session(A(command="echo 'asdf'", check="raise"))
     assert "asdf" in r.output
     assert "kill" in r.output.lower()
+
+
+async def test_upload_files_to_existing_directory(remote_runtime: RemoteRuntime, tmp_path: Path):
+    target = tmp_path / "target"
+    target.mkdir()
+    for name in ("input.json", "run notes.txt"):
+        source = tmp_path / name
+        source.write_text(name)
+        await remote_runtime.upload(UploadRequest(source_path=str(source), target_path=str(target)))
+        assert (target / name).read_text() == name
+    assert {p.name for p in target.iterdir()} == {"input.json", "run notes.txt"}

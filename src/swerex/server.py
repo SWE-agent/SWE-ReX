@@ -6,6 +6,7 @@ import tempfile
 import traceback
 import zipfile
 from pathlib import Path
+from urllib.parse import unquote
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exception_handlers import http_exception_handler
@@ -180,6 +181,13 @@ async def upload(
                 zip_ref.extractall(target_path)
             file_path.unlink()
         else:
+            if target_path.is_dir():
+                # aiohttp quotes multipart filenames. Keep only the basename,
+                # since shutil.move uses the staged name for directory targets.
+                name = Path(unquote(file.filename or "")).name
+                if name in {"", ".", ".."}:
+                    raise HTTPException(status_code=400, detail="Expected an upload filename")
+                file_path = file_path.rename(file_path.with_name(name))
             shutil.move(file_path, target_path)
     return UploadResponse()
 
