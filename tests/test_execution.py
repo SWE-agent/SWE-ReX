@@ -139,8 +139,23 @@ async def test_close_shell_twice(remote_runtime: RemoteRuntime):
 
 
 async def test_run_in_shell_timeout(runtime_with_default_session: RemoteRuntime):
+    await runtime_with_default_session.run_in_session(A(command="value=kept"))
     with pytest.raises(CommandTimeoutError):
         await runtime_with_default_session.run_in_session(A(command="sleep 10", timeout=0.1))
+    result = await runtime_with_default_session.run_in_session(A(command='echo "$value"', timeout=1, check="ignore"))
+    assert result.output == "kept\n"
+
+
+async def test_custom_expect_timeout_keeps_command_waiting(runtime_with_default_session: RemoteRuntime):
+    await runtime_with_default_session.run_in_session(A(command="answer=unset"))
+    with pytest.raises(CommandTimeoutError):
+        await runtime_with_default_session.run_in_session(
+            A(command="read -r answer", expect=["prompt"], timeout=0.1, check="ignore")
+        )
+    # The next line should be read as input, not executed as a shell command.
+    await runtime_with_default_session.run_in_session(A(command="true", check="ignore"))
+    result = await runtime_with_default_session.run_in_session(A(command='echo "$answer"'))
+    assert result.output == "true\n"
 
 
 async def test_run_in_shell_interactive_command(runtime_with_default_session: RemoteRuntime):

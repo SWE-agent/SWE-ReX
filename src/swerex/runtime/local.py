@@ -312,6 +312,14 @@ class BashSession(Session):
             expect_index = self.shell.expect(expect_strings, timeout=action.timeout)  # type: ignore
             matched_expect_string = expect_strings[expect_index]
         except pexpect.TIMEOUT as e:
+            # A custom expect can be waiting for an intermediate prompt. Otherwise,
+            # interrupt the foreground command and consume its prompt before the next action.
+            if not action.expect:
+                try:
+                    self.shell.sendintr()
+                    self.shell.expect(self._ps1, timeout=1)
+                except (pexpect.TIMEOUT, pexpect.EOF, OSError):
+                    self.logger.warning("Bash did not return to the prompt after the timeout interrupt")
             msg = f"timeout after {action.timeout} seconds while running command {action.command!r}"
             raise CommandTimeoutError(msg) from e
         output: str = _strip_control_chars(self.shell.before)  # type: ignore
