@@ -11,7 +11,7 @@
 
 SWE-ReX is a runtime interface for interacting with sandboxed shell environments, allowing you to effortlessly let your AI agent run *any command* on *any environment*.
 
-Whether commands are executed locally or remotely in Docker containers, AWS remote machines, Modal, or something else, your agent code remains the same.
+Whether commands are executed locally or remotely in Docker containers, AWS remote machines, Modal, Runcrate, or something else, your agent code remains the same.
 Running 100 agents in parallel? No problem either!
 
 Specifically, SWE-ReX allows your agent to
